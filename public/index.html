@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorting Hat — Vision &amp; Audio</title>
+    <style>
+        :root {
+            --bg: #11111e;
+            --card: #18182a;
+            --panel: #0f0f1a;
+            --gold: #ffd700;
+            --accent: #ffd700;
+            --text: #ececf4;
+            --muted: #9898b0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top, #231e3d 0%, var(--bg) 60%);
+            color: var(--text);
+            text-align: center;
+            margin: 0;
+            min-height: 100vh;
+            padding: 28px 16px;
+        }
+        h1 {
+            color: var(--gold);
+            font-size: 2.3rem;
+            margin: 0 0 8px 0;
+            letter-spacing: 0.5px;
+        }
+        .subtitle {
+            color: var(--muted);
+            font-size: 0.95rem;
+            margin: 0 0 22px 0;
+        }
+        .container {
+            max-width: 720px;
+            margin: auto;
+            background: var(--card);
+            padding: 26px;
+            border-radius: 18px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 30px color-mix(in srgb, var(--accent) 18%, transparent);
+            transition: box-shadow 0.4s ease, border-color 0.4s ease;
+        }
+        .status {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 18px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: var(--panel);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        /* Camera Stage */
+        .stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #090912;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 2px solid color-mix(in srgb, var(--accent) 55%, #333);
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .stage video,
+        .stage img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            display: none;
+        }
+        .stage.live video { display: block; }
+        .stage.snapshot img { display: block; }
+        .stage-placeholder {
+            color: var(--muted);
+            padding: 20px;
+            font-size: 1rem;
+        }
+        .stage.live .stage-placeholder,
+        .stage.snapshot .stage-placeholder {
+            display: none;
+        }
+        .stage-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: none;
+        }
+        .stage.scanning .stage-overlay { display: block; }
+        .scan-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, var(--gold), transparent);
+            box-shadow: 0 0 18px var(--gold);
+            animation: scan 1.4s ease-in-out infinite alternate;
+        }
+        @keyframes scan {
+            from { top: 8%; }
+            to { top: 90%; }
+        }
+        .scan-badge {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 22, 0.8);
+            border: 1px solid rgba(255, 215, 0, 0.5);
+            color: var(--gold);
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        /* Guide box during live scan */
+        .region-guide {
+            position: absolute;
+            border: 2px dashed rgba(255, 215, 0, 0.45);
+            border-radius: 10px;
+            pointer-events: none;
+        }
+        .guide-crown { left: 36%; top: 10%; width: 28%; height: 22%; }
+        .guide-outfit { left: 28%; top: 62%; width: 44%; height: 32%; }
+
+        /* House Result & Appearance Comment */
+        .result-box {
+            display: none;
+            background: var(--panel);
+            border-radius: 12px;
+            padding: 18px;
+            margin-bottom: 18px;
+            border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+            text-align: center;
+        }
+        .result-box.show { display: block; }
+        .house-banner {
+            font-size: 1.7rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            color: var(--accent);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .hat-quote {
+            font-size: 1.08rem;
+            line-height: 1.5;
+            font-style: italic;
+            color: #f4f4fa;
+            margin: 0 0 14px 0;
+        }
+        .traits {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+        .trait-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            color: #d8d8ec;
+        }
+        .swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            display: inline-block;
+        }
+
+        /* Controls */
+        label.field-label {
+            display: block;
+            text-align: left;
+            font-size: 0.88rem;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+        select {
+            width: 100%;
+            padding: 11px 12px;
+            margin-bottom: 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.98rem;
+            background: #22254b;
+            color: white;
+        }
+        .toggles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            justify-content: center;
+            margin-bottom: 16px;
+            font-size: 0.9rem;
+            color: #d4d4e8;
+        }
+        .toggles label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        button {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            font-size: 0.98rem;
+            cursor: pointer;
+            font-weight: 700;
+            transition: transform 0.1s, opacity 0.2s;
+            color: white;
+        }
+        button:active { transform: scale(0.98); }
+        button:hover { opacity: 0.92; }
+        .play-btn { background: #e94560; }
+        .pause-btn { background: #f39c12; }
+        .resume-btn { background: #27ae60; }
+
+        .hint {
+            margin-top: 16px;
+            font-size: 0.84rem;
+            color: var(--muted);
+            margin-bottom: 0;
+        }
+
+        /* Hidden canvas for frame analysis */
+        #capture-canvas { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="main-card">
+    <h1>🤖 Sorting Hat — Game Assigner</h1>
+    <p class="subtitle">Ultrasonic Trigger &bull; Browser Vision &bull; RoboSoccer &bull; Hexabot &bull; Mars Rover &bull; PiDog</p>
+
+    <div class="status" id="status-box">Status: Waiting for Hat...</div>
+
+    <div class="stage" id="camera-stage">
+        <video id="webcam" autoplay playsinline muted></video>
+        <img id="snapshot" alt="Captured wearer snapshot">
+        <div class="stage-placeholder" id="stage-placeholder">
+            Place the Sorting Hat on your head (or click <strong>Scan &amp; Sort</strong>) to awaken the camera.
+        </div>
+        <div class="stage-overlay">
+            <div class="region-guide guide-crown"></div>
+            <div class="region-guide guide-outfit"></div>
+            <div class="scan-line"></div>
+            <div class="scan-badge">Scanning appearance...</div>
+        </div>
+    </div>
+
+    <div class="result-box" id="result-box">
+        <div class="house-banner" id="house-banner"></div>
+        <p class="hat-quote" id="hat-quote"></p>
+        <div class="traits" id="traits"></div>
+    </div>
+
+    <label class="field-label" for="audio-select">Game Assignment Mode:</label>
+    <select id="audio-select">
+        <option value="cv" selected>Smart CV (Match Appearance &amp; Outfit)</option>
+        <option value="random">Random Game (Automatic)</option>
+        <option value="gryffindor.mp3">RoboSoccer</option>
+        <option value="slytherin.mp3">Hexabot</option>
+        <option value="hufflepuff.mp3">Mars Rover</option>
+        <option value="ravenclaw.mp3">PiDog</option>
+    </select>
+
+    <label class="field-label" for="voice-select">Narrator Voice (for best realism, open in Microsoft Edge for Natural voices):</label>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <select id="voice-select" style="margin-bottom:0; flex:1;"></select>
+        <button type="button" onclick="previewVoice()" style="flex:0 0 115px; background:#3a3f7a; font-size:0.88rem; padding:10px;">Test Voice</button>
+    </div>
+
+    <div class="toggles">
+        <label><input type="checkbox" id="use-camera" checked> Use Webcam CV on Trigger</label>
+        <label><input type="radio" name="sound-mode" value="tts" checked> Voice: Appearance TTS Only</label>
+        <label><input type="radio" name="sound-mode" value="mp3"> Voice: Audio Clip (MP3) Only</label>
+    </div>
+
+    <div class="button-group">
+        <button class="play-btn" onclick="startSortingFlow(true)">Scan &amp; Sort</button>
+        <button class="pause-btn" onclick="pauseAudio()">Pause</button>
+        <button class="resume-btn" onclick="resumeAudio()">Resume</button>
+    </div>
+
+    <p class="hint">
+        Tip: Click <strong>Scan &amp; Sort</strong> once at the start to grant camera &amp; audio permissions for automatic hat triggers.
+    </p>
+</div>
+
+<canvas id="capture-canvas"></canvas>
+
+<script>
+    const audioSelect = document.getElementById('audio-select');
+    const voiceSelect = document.getElementById('voice-select');
+    const useCameraToggle = document.getElementById('use-camera');
+    const statusBox = document.getElementById('status-box');
+    const cameraStage = document.getElementById('camera-stage');
+    const webcamEl = document.getElementById('webcam');
+    const snapshotEl = document.getElementById('snapshot');
+    const canvasEl = document.getElementById('capture-canvas');
+    const resultBox = document.getElementById('result-box');
+    const houseBanner = document.getElementById('house-banner');
+    const hatQuote = document.getElementById('hat-quote');
+    const traitsEl = document.getElementById('traits');
+
+    const HOUSES = {
+        'gryffindor.mp3': {
+            name: 'RoboSoccer',
+            color: '#e63946',
+            traits: 'speed, reflexes, and competitive spirit',
+            lines: [
+                'Fast energy and a striker’s spark! Step onto the pitch.',
+                'Bold, quick on the draw, and ready to score some goals!'
+            ]
+        },
+        'slytherin.mp3': {
+            name: 'Hexabot',
+            color: '#2ecc71',
+            traits: 'precision, balance, and clever control',
+            lines: [
+                'Six legs, sharp control, and sleek precision — right up your alley.',
+                'Composed, calculating, and built to master every stride.'
+            ]
+        },
+        'hufflepuff.mp3': {
+            name: 'Mars Rover',
+            color: '#f1c40f',
+            traits: 'curiosity, grit, and exploration',
+            lines: [
+                'Steady nerves and an explorer’s spirit — time to conquer the red planet.',
+                'Built for rough terrain and big discoveries. Ready for launch!'
+            ]
+        },
+        'ravenclaw.mp3': {
+            name: 'PiDog',
+            color: '#4ea8de',
+            traits: 'wit, playfulness, and tech smarts',
+            lines: [
+                'Clever, curious, and great with smart bots — go meet your robotic pup!',
+                'A sharp mind with playful energy — the perfect handler for PiDog.'
+            ]
+        }
+    };
+
+    const HOUSE_KEYS = Object.keys(HOUSES);
+    let currentAudio = null;
+    let activeStream = null;
+    let isSorting = false;
+
+    const eventSource = new EventSource('/events');
+    eventSource.onmessage = function(event) {
+        if (event.data === 'trigger') {
+            startSortingFlow(false);
+        }
+    };
+
+    function setStatus(text, color = '#ececf4') {
+        statusBox.innerText = text;
+        statusBox.style.color = color;
+    }
+
+    function setThemeAccent(color) {
+        document.documentElement.style.setProperty('--accent', color);
+    }
+
+    function stopCamera() {
+        if (activeStream) {
+            activeStream.getTracks().forEach(track => track.stop());
+            activeStream = null;
+        }
+        webcamEl.srcObject = null;
+        cameraStage.classList.remove('live', 'scanning');
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function rgbToHex(r, g, b) {
+        return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+    }
+
+    function rgbToHsl(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        let h = 0, s = 0, l = (max + min) / 2;
+        if (max !== min) {
+            const d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            switch (max) {
+                case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                case g: h = (b - r) / d + 2; break;
+                case b: h = (r - g) / d + 4; break;
+            }
+            h *= 60;
+        }
+        return { h, s: s * 100, l: l * 100 };
+    }
+
+    function averageRegionColor(ctx, width, height, rx, ry, rw, rh) {
+        const x = Math.floor(rx * width);
+        const y = Math.floor(ry * height);
+        const w = Math.max(1, Math.floor(rw * width));
+        const h = Math.max(1, Math.floor(rh * height));
+        const data = ctx.getImageData(x, y, w, h).data;
+        let rSum = 0, gSum = 0, bSum = 0, count = 0;
+        // Sample every 4th pixel for speed
+        for (let i = 0; i < data.length; i += 16) {
+            rSum += data[i];
+            gSum += data[i + 1];
+            bSum += data[i + 2];
+            count++;
+        }
+        const r = rSum / count, g = gSum / count, b = bSum / count;
+        return { r, g, b, hex: rgbToHex(r, g, b), hsl: rgbToHsl(r, g, b) };
+    }
+
+    function describeOutfitColor({ h, s, l }) {
+        if (l < 18) return { label: 'midnight black', houseHint: 'slytherin.mp3' };
+        if (l > 82 && s < 18) return { label: 'silver-white', houseHint: 'ravenclaw.mp3' };
+        if (s < 15) return { label: 'slate grey', houseHint: null };
+        if (h < 18 || h >= 340) return { label: l < 45 ? 'deep crimson' : 'bold red', houseHint: 'gryffindor.mp3' };
+        if (h >= 18 && h < 42) return { label: l < 42 ? 'warm brown' : 'fiery amber', houseHint: 'hufflepuff.mp3' };
+        if (h >= 42 && h < 70) return { label: 'golden yellow', houseHint: 'hufflepuff.mp3' };
+        if (h >= 70 && h < 165) return { label: l < 40 ? 'dark emerald' : 'emerald green', houseHint: 'slytherin.mp3' };
+        if (h >= 165 && h < 205) return { label: 'mystic teal', houseHint: 'ravenclaw.mp3' };
+        if (h >= 205 && h < 258) return { label: l < 40 ? 'deep navy' : 'royal blue', houseHint: 'ravenclaw.mp3' };
+        if (h >= 258 && h < 310) return { label: 'plum purple', houseHint: 'slytherin.mp3' };
+        return { label: 'rose pink', houseHint: 'gryffindor.mp3' };
+    }
+
+    function describeCrownTone({ h, s, l }) {
+        if (l < 24) return 'dark obsidian';
+        if (l > 70 && s < 25) return 'silver-bright';
+        if (h >= 20 && h < 55 && l >= 45) return 'golden';
+        if (h >= 8 && h < 45 && s >= 20) return 'warm chestnut';
+        return 'classic dark';
+    }
+
+    function describeLighting(l) {
+        if (l < 30) return 'shadowy & mysterious';
+        if (l > 65) return 'bright & radiant';
+        return 'balanced & poised';
+    }
+
+    function analyzeFrame() {
+        const w = webcamEl.videoWidth || 640;
+        const h = webcamEl.videoHeight || 360;
+        canvasEl.width = w;
+        canvasEl.height = h;
+        const ctx = canvasEl.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(webcamEl, 0, 0, w, h);
+
+        // Save snapshot preview
+        snapshotEl.src = canvasEl.toDataURL('image/jpeg', 0.85);
+        cameraStage.classList.remove('live', 'scanning');
+        cameraStage.classList.add('snapshot');
+
+        // Sample crown (hair/hat top), outfit (lower center), and overall scene brightness
+        const crown = averageRegionColor(ctx, w, h, 0.36, 0.10, 0.28, 0.22);
+        const outfit = averageRegionColor(ctx, w, h, 0.28, 0.62, 0.44, 0.32);
+        const overall = averageRegionColor(ctx, w, h, 0.05, 0.05, 0.90, 0.90);
+
+        const outfitDesc = describeOutfitColor(outfit.hsl);
+        const crownDesc = describeCrownTone(crown.hsl);
+        const lightingDesc = describeLighting(overall.hsl.l);
+
+        return {
+            crown: { ...crown, label: crownDesc },
+            outfit: { ...outfit, label: outfitDesc.label, houseHint: outfitDesc.houseHint },
+            lighting: lightingDesc
+        };
+    }
+
+    function chooseHouse(analysis) {
+        const mode = audioSelect.value;
+        if (mode !== 'cv' && mode !== 'random') {
+            return mode;
+        }
+        if (mode === 'cv' && analysis && analysis.outfit.houseHint) {
+            // 70% match outfit color vibe, 30% surprise twist for fun
+            if (Math.random() < 0.7) {
+                return analysis.outfit.houseHint;
+            }
+        }
+        return HOUSE_KEYS[Math.floor(Math.random() * HOUSE_KEYS.length)];
+    }
+
+    function buildSortingComment(houseKey, analysis) {
+        const game = HOUSES[houseKey];
+        const line = game.lines[Math.floor(Math.random() * game.lines.length)];
+        if (!analysis) {
+            return `Hmm... ${line} Your game is... ${game.name.toUpperCase()}!`;
+        }
+        const matched = analysis.outfit.houseHint === houseKey;
+        const outfitNote = matched
+            ? `wearing ${analysis.outfit.label} — a perfect match`
+            : `dressed in ${analysis.outfit.label}, though my scanners sense a twist`;
+        return `Hmm... ${outfitNote}. A ${analysis.lighting} vibe, with ${analysis.crown.label} tones up top. ${line} You get to play... ${game.name.toUpperCase()}!`;
+    }
+
+    function renderTraits(analysis) {
+        traitsEl.innerHTML = '';
+        if (!analysis) return;
+
+        const items = [
+            { text: `Outfit: ${analysis.outfit.label}`, swatch: analysis.outfit.hex },
+            { text: `Crown/Hair: ${analysis.crown.label}`, swatch: analysis.crown.hex },
+            { text: `Aura: ${analysis.lighting}`, swatch: null }
+        ];
+        items.forEach(item => {
+            const pill = document.createElement('span');
+            pill.className = 'trait-pill';
+            if (item.swatch) {
+                const dot = document.createElement('span');
+                dot.className = 'swatch';
+                dot.style.background = item.swatch;
+                pill.appendChild(dot);
+            }
+            const label = document.createTextNode(item.text);
+            pill.appendChild(label);
+            traitsEl.appendChild(pill);
+        });
+    }
+
+    let availableVoices = [];
+    let speechRunId = 0;
+
+    function scoreVoice(v) {
+        const name = (v.name || '').toLowerCase();
+        const lang = (v.lang || '').toLowerCase();
+        let score = 0;
+        if (lang.startsWith('en')) score += 20;
+        if (name.includes('natural') || name.includes('neural')) score += 60;
+        if (name.includes('online')) score += 25;
+        if (name.includes('google uk english male')) score += 55;
+        if (name.includes('ryan') || name.includes('george') || name.includes('guy') || name.includes('aria') || name.includes('libby')) score += 20;
+        if (lang === 'en-gb') score += 12;
+        if (name.includes('google')) score += 15;
+        if (name.includes('david') || name.includes('zira') || name.includes('mark')) score -= 10;
+        return score;
+    }
+
+    function populateVoices() {
+        if (!('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices();
+        if (!voices.length) return;
+        availableVoices = voices
+            .filter(v => (v.lang || '').toLowerCase().startsWith('en'))
+            .sort((a, b) => scoreVoice(b) - scoreVoice(a));
+        if (!availableVoices.length) availableVoices = voices;
+
+        const prevName = voiceSelect.value;
+        voiceSelect.innerHTML = '';
+        availableVoices.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.name;
+            const tag = /natural|neural|online/i.test(v.name) ? ' ★' : '';
+            opt.textContent = `${v.name} (${v.lang})${tag}`;
+            voiceSelect.appendChild(opt);
+        });
+        if (prevName && availableVoices.some(v => v.name === prevName)) {
+            voiceSelect.value = prevName;
+        }
+    }
+
+    if ('speechSynthesis' in window) {
+        populateVoices();
+        window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function getSelectedVoice() {
+        return availableVoices.find(v => v.name === voiceSelect.value) || availableVoices[0] || null;
+    }
+
+    function previewVoice() {
+        stopAllAudio();
+        speakBeats([
+            { text: 'Hmm... interesting!', rate: 0.88, pitch: 0.92, pauseAfter: 350 },
+            { text: 'I sense bold energy and sharp instincts. Ready for RoboSoccer?', rate: 1.0, pitch: 1.02, pauseAfter: 0 }
+        ]);
+    }
+
+    function getSoundMode() {
+        const checked = document.querySelector('input[name="sound-mode"]:checked');
+        return checked ? checked.value : 'tts';
+    }
+
+    function stopAllAudio() {
+        speechRunId++;
+        if (currentAudio) {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+            currentAudio = null;
+        }
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+    }
+
+    function speakSingleBeat(text, rate, pitch, voice) {
+        return new Promise(resolve => {
+            const utter = new SpeechSynthesisUtterance(text);
+            if (voice) utter.voice = voice;
+            utter.rate = rate;
+            utter.pitch = pitch;
+
+            let settled = false;
+            const timer = setTimeout(done, 15000);
+            function done() {
+                if (!settled) {
+                    settled = true;
+                    clearTimeout(timer);
+                    resolve();
+                }
+            }
+            utter.onend = done;
+            utter.onerror = done;
+            window.speechSynthesis.speak(utter);
+        });
+    }
+
+    async function speakBeats(beats) {
+        if (!('speechSynthesis' in window)) return;
+        const myRunId = ++speechRunId;
+        window.speechSynthesis.cancel();
+        const voice = getSelectedVoice();
+        const isNatural = voice && /natural|neural|online|google/i.test(voice.name);
+
+        for (const beat of beats) {
+            if (myRunId !== speechRunId) return;
+            // Keep natural/neural voices closer to 1.0 so they stay expressive
+            const rate = isNatural ? beat.rate : Math.max(0.85, beat.rate - 0.03);
+            const pitch = isNatural ? beat.pitch : Math.max(0.85, beat.pitch - 0.08);
+            await speakSingleBeat(beat.text, rate, pitch, voice);
+            if (myRunId !== speechRunId) return;
+            if (beat.pauseAfter > 0) {
+                await sleep(beat.pauseAfter);
+            }
+        }
+    }
+
+    function buildSpeechBeats(houseKey, analysis) {
+        const game = HOUSES[houseKey];
+        const line = game.lines[Math.floor(Math.random() * game.lines.length)];
+        const beats = [
+            { text: 'Hmm...', rate: 0.82, pitch: 0.9, pauseAfter: 420 }
+        ];
+        if (analysis) {
+            const matched = analysis.outfit.houseHint === houseKey;
+            const outfitLine = matched
+                ? `Wearing ${analysis.outfit.label}. A perfect match!`
+                : `Dressed in ${analysis.outfit.label}, though my scanners sense a twist!`;
+            beats.push({ text: outfitLine, rate: 1.0, pitch: 1.02, pauseAfter: 280 });
+            beats.push({ text: `A ${analysis.lighting} vibe, with ${analysis.crown.label} tones up top.`, rate: 0.97, pitch: 0.98, pauseAfter: 300 });
+        }
+        beats.push({ text: line, rate: 1.01, pitch: 1.03, pauseAfter: 380 });
+        beats.push({ text: `You get to play...`, rate: 0.88, pitch: 0.94, pauseAfter: 450 });
+        beats.push({ text: `${game.name}!`, rate: 0.95, pitch: 1.1, pauseAfter: 0 });
+        return beats;
+    }
+
+    function playHouseAudio(houseKey) {
+        if (currentAudio) {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+        }
+        currentAudio = new Audio(houseKey);
+        currentAudio.play().catch(e => {
+            console.log('Interaction needed before autoplay:', e);
+            setStatus('Status: Browser blocked audio. Click Resume!', '#e94560');
+        });
+        currentAudio.onended = () => {
+            setStatus('Status: Waiting for Hat...', '#ececf4');
+        };
+    }
+
+    async function startSortingFlow(isManual) {
+        if (isSorting) return;
+        isSorting = true;
+
+        stopAllAudio();
+        resultBox.classList.remove('show');
+        cameraStage.classList.remove('snapshot');
+        setThemeAccent('#ffd700');
+
+        let analysis = null;
+
+        try {
+            if (useCameraToggle.checked && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                setStatus(isManual ? 'Status: Opening camera to scan...' : 'Status: Hat detected! Opening camera...', '#4edf87');
+                activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+                webcamEl.srcObject = activeStream;
+                cameraStage.classList.add('live', 'scanning');
+                await webcamEl.play();
+                // Give camera auto-exposure & dramatic scan effect ~2.2s
+                await sleep(2200);
+                analysis = analyzeFrame();
+                stopCamera();
+            }
+        } catch (err) {
+            console.warn('Camera unavailable, continuing without CV:', err);
+            stopCamera();
+            setStatus('Status: Camera unavailable — sorting by magic alone!', '#f39c12');
+        }
+
+        const houseKey = chooseHouse(analysis);
+        const house = HOUSES[houseKey];
+        const comment = buildSortingComment(houseKey, analysis);
+
+        setThemeAccent(house.color);
+        houseBanner.innerText = house.name;
+        hatQuote.innerText = `"${comment}"`;
+        renderTraits(analysis);
+        resultBox.classList.add('show');
+
+        setStatus(`Status: Assigned to ${house.name}!`, house.color);
+
+        // Play ONLY one sound source: either expressive appearance TTS or the original MP3
+        const soundMode = getSoundMode();
+        if (soundMode === 'tts') {
+            await speakBeats(buildSpeechBeats(houseKey, analysis));
+            setStatus('Status: Waiting for Hat...', '#ececf4');
+        } else {
+            playHouseAudio(houseKey);
+        }
+
+        isSorting = false;
+    }
+
+    function pauseAudio() {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.pause();
+        }
+        if (currentAudio) {
+            currentAudio.pause();
+            setStatus('Status: Paused', '#f39c12');
+        }
+    }
+
+    function resumeAudio() {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.resume();
+        }
+        if (currentAudio) {
+            currentAudio.play();
+            setStatus('Status: Playing...', '#4edf87');
+        }
+    }
+</script>
+
+</body>
+</html>
